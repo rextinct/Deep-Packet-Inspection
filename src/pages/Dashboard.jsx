@@ -1,38 +1,40 @@
 import Table from "../components/Table";
 import Panel from "../components/Panel";
 import Chart from "../components/Chart";
-import Select from "../components/Select";
 import Stats from "../components/Stats";
 
-const Dashboard = () => (
-  <>
-    <div className="row">
-      <Select options={["Range: Last 24 h"]} /><Select options={["Dataset / run: Live"]} /><button>Export ⤓</button>
-    </div>
-    <Stats items={[["Total alerts", "0,000"], ["Blocked connections", "000"], ["Unflagged flows", "0,000"], ["Uninspected flows", "000"], ["Highest severity", "Critical"]]} />
-    <div className="grid">
-      <Panel title="Alerts over time"><Chart>Stacked area: alerts by severity</Chart></Panel>
-      <Panel title="By category"><Chart>Bar chart: 7 attack categories</Chart></Panel>
-      <Panel title="Severity mix"><Chart>Donut: Low / Med / High / Critical</Chart></Panel>
-    </div>
-    <div className="grid">
-      <Panel title="Detection metrics">
-        <Table rows={[["Precision", "0.00"], ["Recall", "0.00"], ["F1", "0.00"], ["False-positive rate", "0.00"]]} />
-      </Panel>
-      <Panel title="Real-time performance">
-        <Table rows={[["Throughput", "000 Mbps, 0000 pps"], ["Latency / packet", "000 µs"], ["Packet drop rate", "0.0%"], ["Flow table usage", "00%"]]} />
-      </Panel>
-      <Panel title="Baseline comparison"><Chart>Bar chart: combined DFA vs per-signature scan vs NFA simulation (throughput, memory)</Chart></Panel>
-    </div>
-    <div className="grid">
-      <Panel title="Top attacking sources">
-        <Table head={["Source IP", "Alerts", "Top category"]} rows={[["0.0.0.0", "00", "SQLi"], ["0.0.0.0", "00", "XSS"]]} />
-      </Panel>
-      <Panel title="Latest alerts">
-        <Table head={["Time", "Sig", "Severity"]} rows={[["hh:mm", "S-000", "High"], ["hh:mm", "S-000", "Critical"]]} />
-      </Panel>
-    </div>
-  </>
-);
+const format = value => value == null ? "—" : Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-export default Dashboard;
+export default function Dashboard({ backend }) {
+  const data = backend.data;
+  const stats = data?.dfa_stats || {};
+  const detection = data?.detection_and_prevention || {};
+  return <>
+    <Stats items={[
+      ["DFA states |Q|", format(stats.state_count_Q)],
+      ["Transition entries", format(stats.transition_entries)],
+      ["Transition table bytes", format(stats.transition_table_bytes)],
+      ["Accepting states |F|", format(stats.accepting_states_F)],
+      ["Loaded signatures", format(stats.signature_count)],
+      ["Average latency (µs)", format(data?.engine?.avg_latency_us)],
+    ]} />
+    <div className="grid">
+      <Panel title="Detection categories">
+        <Chart data={detection.category_breakdown} />
+      </Panel>
+      <Panel title="Severity breakdown">
+        <Chart data={detection.severity_breakdown} />
+      </Panel>
+    </div>
+    <Panel title="DFA memory and performance">
+      <Table head={["Metric", "Value"]} rows={[
+        ["State count |Q|", format(stats.state_count_Q)],
+        ["Transition entries", format(stats.transition_entries)],
+        ["Transition table bytes", format(stats.transition_table_bytes)],
+        ["Accepting states |F|", format(stats.accepting_states_F)],
+        ["Signature count", format(stats.signature_count)],
+        ["Average engine latency (µs)", format(data?.engine?.avg_latency_us)],
+      ]} />
+    </Panel>
+  </>;
+}
