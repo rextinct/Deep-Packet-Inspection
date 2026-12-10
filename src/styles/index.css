@@ -1,0 +1,29 @@
+:root{color-scheme:dark;--bg:#07110c;--panel:#0e1d15;--line:#1f3a2b;--text:#e2f1e8;--mute:#86a595;--accent:#34d27b}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}
+header,nav,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header{padding:12px 20px;border-bottom:1px solid var(--line);gap:16px}
+header>.row{margin-left:auto}
+main,.stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+main{padding:20px;max-width:1300px;margin:auto}
+.box,button,select,input{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:7px 12px;font:inherit}
+input[type=radio],input[type=checkbox]{accent-color:var(--accent)}
+.primary{background:var(--accent);border-color:var(--accent);color:#04120a}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.split{display:grid;gap:16px;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media(max-width:850px){.split{grid-template-columns:minmax(0,1fr)}}
+.stats{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stats div,article{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+.stats b{display:block;font-size:24px;color:var(--accent)}
+article{display:flex;flex-direction:column;gap:10px;overflow-x:auto}
+h2{font-size:15px}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+th,small,label{color:var(--mute)}
+label{display:grid;gap:4px}
+.chart{flex:1;min-height:150px;display:grid;place-items:center;text-align:center;border:1px dashed var(--line);border-radius:4px;color:var(--mute);padding:12px}
+.bytes span,.states span{display:grid;place-items:center;border:1px dashed var(--mute);font-family:monospace}
+.bytes span{width:44px;height:48px;font-size:18px}
+.states span{width:76px;height:76px;border-style:solid;border-radius:50%;text-align:center;white-space:pre-line}
+.states .accept{border:4px double var(--accent)}
+.states .now{background:var(--accent);color:#04120a}
