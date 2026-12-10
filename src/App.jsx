@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DpiProvider } from "./context/DpiContext";
 import MainLayout from "./layouts/MainLayout";
 import Traffic from "./pages/Traffic";
 import Detection from "./pages/Detection";
@@ -17,8 +18,10 @@ export default function App() {
   const Page = pages[active][1];
 
   return (
-    <MainLayout pages={pages} active={active} onSelect={setActive}>
-      <Page />
-    </MainLayout>
+    <DpiProvider>
+      <MainLayout pages={pages} active={active} onSelect={setActive}>
+        <Page />
+      </MainLayout>
+    </DpiProvider>
   );
 }
