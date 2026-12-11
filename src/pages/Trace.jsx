@@ -1,14 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Table from "../components/Table";
 import Panel from "../components/Panel";
 
-export default function Trace({ backend }) {
+export default function Trace({ backend, tracePrefill }) {
   const [payload, setPayload] = useState("");
   const [protocol, setProtocol] = useState("HTTP");
   const [normalize, setNormalize] = useState(true);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!tracePrefill) return;
+    setPayload(tracePrefill.payload || "");
+    setProtocol(tracePrefill.protocol || "HTTP");
+  }, [tracePrefill]);
 
   const runTrace = async event => {
     event.preventDefault();

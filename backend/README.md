@@ -33,3 +33,32 @@ transitions, and its reported table metrics describe the materialized portion.
 - **Live WebSocket Stream:** `ws://127.0.0.1:8000/ws/live`
 - **REST Snapshot (for polling):** `GET http://127.0.0.1:8000/api/state`
 - **Interactive API Docs:** `http://127.0.0.1:8000/docs`
+
+## Demo mode
+
+Run the synthetic presentation demo entirely inside the real DPI engine. It uses
+hand-crafted Scapy Ethernet/IPv4/TCP frames and never sends packets to a network
+interface.
+
+Start the backend and frontend:
+
+```bash
+cd backend
+py -m uvicorn main:app --host 127.0.0.1 --port 8000
+
+cd ..
+npm install
+npm run dev
+```
+
+Open the **5. Attack Demo** tab. Choose Prevention or Detection, run one scenario,
+or run all scenarios. Use Reset to clear demo alerts, flows, counters, and packets.
+
+Fallback command-line runner:
+
+```bash
+cd backend
+py run_demo.py
+```
+
+The demo restores the engine policy and checksum setting after each scenario.

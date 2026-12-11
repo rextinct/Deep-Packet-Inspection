@@ -131,6 +131,7 @@ class DPIEngine:
             validate_checksums=self.policy.validate_checksums,
             has_ethernet_header=has_ethernet_header,
         )
+        pkt.ingress_iface = ingress_iface
 
         with self._lock:
             self._flush_time_bucket(now)
@@ -277,12 +278,15 @@ class DPIEngine:
             # 8. Verdict Classification, Escalation & Alert Generation (Section V.4 & V.5)
             self.matched_packets_count += 1
             matched_rules: List[SignatureRule] = []
+            match_offsets: Dict[str, int] = {}
             seen_ids_in_pkt = set()
             for rel_off, sig_ids in raw_matches:
                 for sid in sig_ids:
                     if sid not in seen_ids_in_pkt and sid in self.dfa.rule_map:
                         seen_ids_in_pkt.add(sid)
                         matched_rules.append(self.dfa.rule_map[sid])
+                    if sid in self.dfa.rule_map:
+                        match_offsets.setdefault(sid, start_offset + rel_off)
 
             newly_alerted_ids = stream.conn.record_matches(matched_rules)
             running_sev = stream.conn.running_severity
@@ -306,6 +310,7 @@ class DPIEngine:
                         "timestamp": now,
                         "time": time_str,
                         "conn_id": stream.conn.conn_id,
+                        "ingress_iface": ingress_iface,
                         "src": f"{pkt.src_ip}:{pkt.src_port}",
                         "dst": f"{pkt.dst_ip}:{pkt.dst_port}",
                         "protocol": pkt.protocol,
@@ -316,7 +321,7 @@ class DPIEngine:
                         "base_severity": rule.base_severity,
                         "running_severity": running_sev,
                         "cvss": rule.cvss_score,
-                        "offset": start_offset + raw_matches[0][0],
+                        "offset": match_offsets.get(rule.sig_id, start_offset),
                         "tcp_seq": pkt.tcp_seq,
                         "action": action_str,
                         "repeat_count": stream.conn.alerted_signatures[rule.sig_id],
@@ -349,6 +354,7 @@ class DPIEngine:
             "dst": f"{pkt.dst_ip}:{pkt.dst_port}" if pkt.dst_port else pkt.dst_ip,
             "proto": pkt.protocol,
             "l7": pkt.l7_protocol,
+            "ingress_iface": getattr(pkt, "ingress_iface", None),
             "status": status,      # Unflagged | Uninspected | Matched | Malformed | Fragment
             "action": action,      # Forwarded | Dropped
             "bytes": pkt.byte_length,

@@ -18,14 +18,90 @@ EPSILON = None
 SIGMA = list(range(256))
 
 
+class MiniDFAStateLimitError(RuntimeError):
+    pass
+
+
+FIGURE_6_RULES = [
+    SignatureRule("r1", "Paper r1", "Custom", "Low", 0.0, "ab", "ANY"),
+    SignatureRule("r2", "Paper r2", "Custom", "Low", 0.0, "bc", "ANY"),
+    SignatureRule("r3", "Paper r3", "Custom", "Low", 0.0, "dbc", "ANY"),
+]
+
+
+def build_mini_dfa(
+    sig_ids=None,
+    custom_patterns=None,
+    rule_map=None,
+    max_states=40,
+) -> "CompiledDFA":
+    """Build and BFS-materialize a temporary DFA; never mutates the live engine."""
+    rules = []
+    rule_map = rule_map or {}
+
+    for sig_id in sig_ids or []:
+        rule = rule_map.get(sig_id)
+        if rule is not None:
+            rules.append(rule)
+
+    for item in custom_patterns or []:
+        sig_id = item.get("id") if isinstance(item, dict) else item["id"]
+        pattern = item.get("pattern") if isinstance(item, dict) else item["pattern"]
+        # Mini-DFA custom patterns use dots as literal presentation characters.
+        # Escape unescaped dots here only; live signature compilation is untouched.
+        escaped_pattern = ""
+        i = 0
+        while i < len(pattern):
+            if pattern[i] == ".":
+                if i == 0 or pattern[i - 1] != "\\":
+                    escaped_pattern += r"\."
+                else:
+                    escaped_pattern += "."
+            else:
+                escaped_pattern += pattern[i]
+            i += 1
+        rules.append(SignatureRule(
+            sig_id=sig_id,
+            name=f"Custom {sig_id}",
+            category="Custom",
+            base_severity="Low",
+            cvss_score=0.0,
+            pattern=escaped_pattern,
+            protocol="ANY",
+        ))
+
+    dfa = CompiledDFA(rules, max_states=max_states)
+    queue = [dfa.start_state]
+    visited = {dfa.start_state}
+    try:
+        while queue:
+            state = queue.pop(0)
+            for byte_val in SIGMA:
+                next_state = dfa._transition(state, byte_val)
+                if next_state not in visited:
+                    visited.add(next_state)
+                    queue.append(next_state)
+    except RuntimeError as exc:
+        raise MiniDFAStateLimitError(
+            "Mini DFA exceeded the 40-state limit. "
+            "Choose fewer or simpler signatures (for example, avoid character ranges with {0,40})."
+        ) from exc
+
+    return dfa
+
+
 class NFAState:
-    __slots__ = ("id", "transitions", "epsilon", "accepting_sigs")
+    __slots__ = ("id", "transitions", "epsilon", "accepting_sigs",
+                 "sig_id", "position", "pattern_length")
 
     def __init__(self, state_id: int):
         self.id: int = state_id
         self.transitions: Dict[int, Set[int]] = {}
         self.epsilon: Set[int] = set()
         self.accepting_sigs: Set[str] = set()
+        self.sig_id: Optional[str] = None
+        self.position: int = 0
+        self.pattern_length: int = 0
 
     def add_transition(self, byte_val: int, target_id: int):
         self.transitions.setdefault(byte_val, set()).add(target_id)
@@ -210,6 +286,24 @@ class NFABuilder:
     def add_signature(self, rule: SignatureRule) -> int:
         start_id, end_id, _ = self._build_sequence(rule.pattern, 0)
         self.states[end_id].accepting_sigs.add(rule.sig_id)
+
+        # Add lightweight subset-construction tags for the diagram.
+        queue = [(start_id, 0)]
+        seen = set()
+        while queue:
+            nfa_id, position = queue.pop(0)
+            if nfa_id in seen:
+                continue
+            seen.add(nfa_id)
+            nfa = self.states[nfa_id]
+            nfa.sig_id = rule.sig_id
+            nfa.position = max(nfa.position, position)
+            nfa.pattern_length = len(rule.pattern)
+            for nxt in nfa.epsilon:
+                queue.append((nxt, position))
+            for targets in nfa.transitions.values():
+                for nxt in targets:
+                    queue.append((nxt, position + 1))
         return start_id
 
 
@@ -369,6 +463,115 @@ class CompiledDFA:
             )
 
         return q, steps
+
+    def get_nfa_subset(self, state: int) -> FrozenSet[int]:
+        """Return the NFA subset represented by a live DFA state."""
+        if state < 0 or state >= len(self._subsets):
+            raise ValueError(f"Unknown DFA state: {state}")
+        return self._subsets[state]
+
+    def state_info(self, state: int, figure6: bool = False) -> Dict:
+        """Small read-only snapshot for graph visualizers."""
+        subset = self.get_nfa_subset(state)
+        partial_matches = {}
+        for nfa_id in subset:
+            nfa = self._nfa_states[nfa_id]
+            if nfa.sig_id:
+                partial_matches[nfa.sig_id] = max(
+                    partial_matches.get(nfa.sig_id, 0),
+                    nfa.position,
+                )
+        partial_rows = []
+        for sig_id, position in sorted(partial_matches.items()):
+            pattern_length = position
+            for nfa_id in subset:
+                nfa = self._nfa_states[nfa_id]
+                if nfa.sig_id == sig_id:
+                    pattern_length = nfa.pattern_length
+                    break
+            partial_rows.append({
+                "sig_id": sig_id,
+                "position": position,
+                "pattern_length": pattern_length,
+            })
+
+        access_string = ""
+        if state != self.start_state:
+            # BFS through materialized transitions; printable bytes are preferred.
+            queue = [self.start_state]
+            visited = {self.start_state}
+            parents = {self.start_state: (None, "")}
+            while queue:
+                source = queue.pop(0)
+                if source == state:
+                    access_string = parents[source][1]
+                    break
+                for byte_val in sorted(
+                    SIGMA,
+                    key=lambda b: (0 if 32 <= b <= 126 else 1, b),
+                ):
+                    target = self.transitions[source].get(byte_val)
+                    if target is None:
+                        continue
+                    if target in visited:
+                        continue
+                    visited.add(target)
+                    char = chr(byte_val)
+                    parents[target] = (source, parents[source][1] + char)
+                    queue.append(target)
+
+        if figure6:
+            suffix_to_name = {
+                "": "s0",
+                "a": "q1",
+                "ab": "q2",
+                "b": "q3",
+                "bc": "q4",
+                "d": "q5",
+                "db": "q6",
+                "dbc": "q7",
+            }
+            display_name = suffix_to_name.get(access_string, f"q{state}")
+        elif state == self.start_state:
+            display_name = "s0"
+        else:
+            display_name = f"q{state}"
+
+        return {
+            "id": state,
+            "display_name": display_name,
+            "access_string": access_string,
+            "is_start": state == self.start_state,
+            "is_accepting": state in self.accepting,
+            "lambda": list(self.accepting.get(state, ())),
+            "nfa_subset_size": len(subset),
+            "partial_matches": partial_rows,
+        }
+
+    def transition_table(self, explicit_chars: str = "", figure6: bool = False) -> Dict:
+        """Build a small textbook-style transition table from materialized states."""
+        chars = list(explicit_chars)
+        explicit_bytes = {ord(char) for char in chars}
+        complement_bytes = [byte_val for byte_val in range(256) if byte_val not in explicit_bytes]
+        rows = []
+        for state in range(self.num_states):
+            row = {
+                "internal_id": state,
+                "state": self.state_info(state, figure6=figure6),
+                "targets": {},
+            }
+            for char in chars:
+                row["targets"][char] = self._transition(state, ord(char))
+            if complement_bytes:
+                row["targets"]["complement"] = self._transition(
+                    state, complement_bytes[0]
+                )
+            row["lambda"] = list(self.accepting.get(state, ()))
+            rows.append(row)
+        return {
+            "columns": chars + ["complement"],
+            "rows": rows,
+        }
 
     def memory_stats(self) -> Dict[str, int]:
         with self._lock:
