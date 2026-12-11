@@ -85,7 +85,7 @@ export default function Traffic({ backend }) {
           {paused && <small>Table updates paused locally; backend capture continues.</small>}
           <small className="filter-count">Showing {rows.length} of {sourceRows.length} recent packets</small>
         </div>
-        <div className="live-traffic-scroll">
+        <div className="table-scroll">
           <Table head={["Time", "Source IP:port", "Destination IP:port", "Proto", "L7", "Status", "Action"]}
             rows={rows} onRowClick={openFlow} emptyText="No packets match the current filters." />
         </div>

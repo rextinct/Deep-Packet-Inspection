@@ -103,17 +103,21 @@ export default function Detection({ backend }) {
     </Panel>
     <div className="split">
       <Panel title="Detection events">
-        <Table head={["Time", "Connection", "Source", "Destination", "Sig ID", "Signature", "Category", "Base severity", "Running severity", "CVSS", "Action", "Repeats"]}
-          rows={alerts.map(alert => [
-            alert.time, alert.conn_id, alert.src, alert.dst, alert.sig_id, alert.signature_name,
-            alert.category, alert.base_severity, alert.running_severity, alert.cvss, alert.action, alert.repeat_count,
-          ])} />
+        <div className="table-scroll">
+          <Table head={["Time", "Connection", "Source", "Destination", "Sig ID", "Signature", "Category", "Base severity", "Running severity", "CVSS", "Action", "Repeats"]}
+            rows={alerts.map(alert => [
+              alert.time, alert.conn_id, alert.src, alert.dst, alert.sig_id, alert.signature_name,
+              alert.category, alert.base_severity, alert.running_severity, alert.cvss, alert.action, alert.repeat_count,
+            ])} />
+        </div>
       </Panel>
       <Panel title="Loaded signatures">
-        <Table head={["ID", "Name", "Pattern", "Category", "Severity", "CVSS", "Protocol"]}
-          rows={signatures.map(rule => [
-            rule.sig_id, rule.name, rule.pattern, rule.category, rule.base_severity, rule.cvss_score, rule.protocol,
-          ])} />
+        <div className="table-scroll">
+          <Table head={["ID", "Name", "Pattern", "Category", "Severity", "CVSS", "Protocol"]}
+            rows={signatures.map(rule => [
+              rule.sig_id, rule.name, rule.pattern, rule.category, rule.base_severity, rule.cvss_score, rule.protocol,
+            ])} />
+        </div>
       </Panel>
     </div>
     <Panel title="Add signature">

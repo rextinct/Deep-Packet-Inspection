@@ -13,7 +13,7 @@ const pages = [
   ["Detection & Prevention", Detection],
   ["Dashboard", Dashboard],
   ["DFA Trace Demo", Trace],
-  ["5. Attack Demo", AttackDemo],
+  ["Attack Demo", AttackDemo],
   ["DFA Diagram", DFADiagram],
 ];
 
